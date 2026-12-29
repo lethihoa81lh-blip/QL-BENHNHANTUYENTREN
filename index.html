@@ -1581,19 +1581,43 @@ if (!yearFilter) {
 (function () {
     const renderGoc = renderList; // giữ nguyên hàm cũ, chỉ bổ sung thêm
 
-    // 1. Thanh chọn khoảng thời gian (nằm dưới ô tìm kiếm)
-    const bar = document.createElement('section');
-    bar.className = "px-3 mb-2 flex items-center gap-1.5 text-[10px] font-semibold";
-    const oNgay = "flex-1 min-w-0 bg-white border border-slate-200 rounded-xl p-1.5 outline-none";
-    bar.innerHTML = `
-        <span>Từ</span><input type="date" id="filter-from" class="${oNgay}">
-        <span>đến</span><input type="date" id="filter-to" class="${oNgay}">
-        <button type="button" id="filter-clear" class="bg-slate-200 rounded-xl px-2 py-1.5 shrink-0">Xóa lọc</button>`;
-    document.getElementById('search-box').closest('section').after(bar);
+    // 1. Một nút lịch trên dòng tìm kiếm; bấm vào mở khung chọn ngày bên dưới
+    const dong = document.getElementById('search-box').closest('section');
+    const nam = document.getElementById('filter-year');
+
+    const nutLich = document.createElement('button');
+    nutLich.type = "button";
+    nutLich.title = "Lọc theo ngày";
+    nutLich.className = "shrink-0 h-8 w-8 rounded-xl border border-slate-200 bg-white text-blue-700 text-xs";
+    nutLich.innerHTML = '<i class="fa-solid fa-calendar-days"></i>';
+    nam.before(nutLich);
+
+    const khung = document.createElement('section');
+    khung.className = "hidden mx-3 mb-2 p-2 bg-white border border-slate-200 rounded-xl text-[11px] font-semibold";
+    const kieu = "w-full mt-0.5 border border-slate-200 rounded-lg p-1.5 bg-white";
+    khung.innerHTML = `
+        <div class="grid grid-cols-2 gap-2">
+            <label>Từ ngày<input type="date" id="filter-from" class="${kieu}"></label>
+            <label>Đến ngày<input type="date" id="filter-to" class="${kieu}"></label>
+        </div>
+        <button type="button" id="filter-clear" class="mt-2 w-full bg-slate-200 rounded-lg py-1.5">Xóa lọc</button>`;
+    dong.after(khung);
+    nutLich.addEventListener('click', () => khung.classList.toggle('hidden'));
 
     const tu = document.getElementById('filter-from');
     const den = document.getElementById('filter-to');
-    const nam = document.getElementById('filter-year');
+
+    // Dòng nhắc đang lọc ngày nào (vẫn thấy khi đã đóng khung)
+    const nhac = document.createElement('p');
+    nhac.className = "hidden px-3 mb-2 text-[11px] font-bold text-blue-700";
+    khung.after(nhac);
+    function capNhatNhan() {
+        const coLoc = !!(tu.value || den.value);
+        nhac.textContent = `Đang lọc: ${tu.value ? formatDate(tu.value) : '...'} - ${den.value ? formatDate(den.value) : '...'}`;
+        nhac.classList.toggle('hidden', !coLoc);
+        nutLich.classList.toggle('bg-blue-100', coLoc);
+        nutLich.classList.toggle('bg-white', !coLoc);
+    }
 
     // 2. Thêm 2 tiêu đề cột, đặt trước cột "Trạng thái"
     const hang = document.querySelector('#patient-table-body').closest('table').querySelector('thead tr');
@@ -1608,6 +1632,7 @@ if (!yearFilter) {
     // 3. Vẽ lại danh sách
     renderList = window.renderList = function () {
         renderGoc();
+        capNhatNhan();
 
         const from = tu.value, to = den.value;
         const coLoc = from !== "" || to !== "";
@@ -1662,7 +1687,7 @@ if (!yearFilter) {
     };
 
     // 4. Chọn ngày thì bỏ lọc Năm, chọn Năm thì bỏ lọc ngày (tránh chồng nhau)
-    [tu, den].forEach(o => o.addEventListener('change', () => { nam.value = ""; renderList(); }));
+    [tu, den].forEach(o => o.addEventListener('input', () => { nam.value = ""; renderList(); }));
     document.addEventListener('change', e => {
         if (e.target === nam && nam.value) { tu.value = ""; den.value = ""; }
     }, true);
