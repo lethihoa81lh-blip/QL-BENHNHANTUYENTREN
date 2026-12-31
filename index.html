@@ -1576,51 +1576,41 @@ if (!yearFilter) {
             }, 5000);
         };
     </script>
-<!-- ===== BỔ SUNG: LỌC TỪ NGÀY - ĐẾN NGÀY + CỘT NGÀY CHUYỂN / NGÀY VỀ (dán ngay trên </body>) ===== -->
+<!-- ===== BỔ SUNG: LỌC TỪ NGÀY - ĐẾN NGÀY + CỘT NGÀY CHUYỂN / NGÀY VỀ ===== -->
 <script>
 (function () {
     const renderGoc = renderList; // giữ nguyên hàm cũ, chỉ bổ sung thêm
-
-    // 1. Một nút lịch trên dòng tìm kiếm; bấm vào mở khung chọn ngày bên dưới
-    const dong = document.getElementById('search-box').closest('section');
+    const oTim = document.getElementById('search-box');
+    const dong = oTim.closest('section');
     const nam = document.getElementById('filter-year');
+    const bv = document.getElementById('filter-hospital');
 
-    const nutLich = document.createElement('button');
-    nutLich.type = "button";
-    nutLich.title = "Lọc theo ngày";
-    nutLich.className = "shrink-0 h-8 w-8 rounded-xl border border-slate-200 bg-white text-blue-700 text-xs";
-    nutLich.innerHTML = '<i class="fa-solid fa-calendar-days"></i>';
-    nam.before(nutLich);
+    // 1. Dòng trên: họ tên + từ ngày + đến ngày. Dòng dưới: năm, bệnh viện, 2 nút cũ
+    const dong2 = document.createElement('section');
+    dong2.className = "px-3 mb-2 flex items-center gap-1.5";
+    dong.after(dong2);
+    dong2.append(nam, bv, ...dong.querySelectorAll('button'));
+    [nam, bv].forEach(o => { o.classList.remove('w-[65px]', 'w-[75px]', 'shrink-0'); o.classList.add('flex-1', 'min-w-0'); });
 
-    const khung = document.createElement('section');
-    khung.className = "hidden mx-3 mb-2 p-2 bg-white border border-slate-200 rounded-xl text-[11px] font-semibold";
-    const kieu = "w-full mt-0.5 border border-slate-200 rounded-lg p-1.5 bg-white";
-    khung.innerHTML = `
-        <div class="grid grid-cols-2 gap-2">
-            <label>Từ ngày<input type="date" id="filter-from" class="${kieu}"></label>
-            <label>Đến ngày<input type="date" id="filter-to" class="${kieu}"></label>
-        </div>
-        <button type="button" id="filter-clear" class="mt-2 w-full bg-slate-200 rounded-lg py-1.5">Xóa lọc</button>`;
-    dong.after(khung);
-    nutLich.addEventListener('click', () => khung.classList.toggle('hidden'));
-
-    const tu = document.getElementById('filter-from');
-    const den = document.getElementById('filter-to');
-
-    // Dòng nhắc đang lọc ngày nào (vẫn thấy khi đã đóng khung)
-    const nhac = document.createElement('p');
-    nhac.className = "hidden px-3 mb-2 text-[11px] font-bold text-blue-700";
-    khung.after(nhac);
-    function capNhatNhan() {
-        const coLoc = !!(tu.value || den.value);
-        nhac.textContent = `Đang lọc: ${tu.value ? formatDate(tu.value) : '...'} - ${den.value ? formatDate(den.value) : '...'}`;
-        nhac.classList.toggle('hidden', !coLoc);
-        nutLich.classList.toggle('bg-blue-100', coLoc);
-        nutLich.classList.toggle('bg-white', !coLoc);
+    function taoONgay(id, ten) {
+        const o = document.createElement('input');
+        o.type = "date"; o.id = id; o.title = ten; o.setAttribute('aria-label', ten);
+        o.className = "w-[31%] min-w-0 h-8 bg-white border border-slate-200 rounded-xl px-1 text-[10px] font-semibold outline-none";
+        dong.append(o);
+        return o;
     }
+    const tu = taoONgay('filter-from', 'Từ ngày');
+    const den = taoONgay('filter-to', 'Đến ngày');
+
+    const nutXoa = document.createElement('button');
+    nutXoa.type = "button";
+    nutXoa.title = "Xóa lọc ngày";
+    nutXoa.className = "hidden shrink-0 h-8 w-6 bg-slate-200 rounded-xl text-[10px] font-bold";
+    nutXoa.textContent = "✕";
+    dong.append(nutXoa);
 
     // 2. Thêm 2 tiêu đề cột, đặt trước cột "Trạng thái"
-    const hang = document.querySelector('#patient-table-body').closest('table').querySelector('thead tr');
+    const hang = document.getElementById('patient-table-body').closest('table').querySelector('thead tr');
     const cotTrangThai = hang.children[6];
     ['Ngày chuyển', 'Ngày về / Tử vong'].forEach(ten => {
         const th = document.createElement('th');
@@ -1631,29 +1621,39 @@ if (!yearFilter) {
 
     // 3. Vẽ lại danh sách
     renderList = window.renderList = function () {
-        renderGoc();
-        capNhatNhan();
-
-        const from = tu.value, to = den.value;
+        // Chọn Năm cũng được xem là một khoảng ngày (01/01 - 31/12)
+        const namChon = nam.value;
+        const from = namChon ? namChon + '-01-01' : tu.value;
+        const to = namChon ? namChon + '-12-31' : den.value;
         const coLoc = from !== "" || to !== "";
+        nam.value = ""; renderGoc(); nam.value = namChon;
+        nutXoa.classList.toggle('hidden', !tu.value && !den.value);
+
+        const n = new Date();
+        const homNay = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
         const trongKhoang = d => !!d && (!from || d >= from) && (!to || d <= to);
+        // Chưa xuất viện: đang điều trị từ ngày chuyển đến hôm nay
+        const dangNam = s => !s.xuatVien && (!from || from <= homNay) && (!to || !s.chuyenVien || s.chuyenVien <= to);
         const trangThai = document.getElementById('filter-status').value;
         const tbody = document.getElementById('patient-table-body');
         let stt = 0;
 
         Array.from(tbody.rows).forEach(tr => {
             const nut = tr.querySelector('button[onclick^="openPatientDetailSheet"]');
-            const id = nut.getAttribute('onclick').split("'")[1];
-            const s = getLatestSession(id) || {};
+            const s = getLatestSession(nut.getAttribute('onclick').split("'")[1]);
 
             if (coLoc) {
-                // Lọc "Đã xuất viện"/"Tử vong": xét ngày về. Còn lại: xét ngày chuyển.
-                const moc = (trangThai === 'discharged' || trangThai === 'deceased') ? s.xuatVien : s.chuyenVien;
-                if (!trongKhoang(moc)) { tr.remove(); return; }
+                let giu = false;
+                if (s) {
+                    if (trangThai === 'discharged' || trangThai === 'deceased') giu = trongKhoang(s.xuatVien);
+                    else if (trangThai === 'treating') giu = dangNam(s);
+                    else giu = trongKhoang(s.chuyenVien) || dangNam(s);
+                }
+                if (!giu) { tr.remove(); return; }
             }
 
             const viTri = tr.cells[6];
-            [s.chuyenVien, s.xuatVien].forEach(d => {
+            [s && s.chuyenVien, s && s.xuatVien].forEach(d => {
                 const td = document.createElement('td');
                 td.className = "py-2.5 px-1 text-center border border-slate-300 whitespace-nowrap bg-inherit";
                 td.textContent = formatDate(d);
@@ -1665,16 +1665,14 @@ if (!yearFilter) {
         document.getElementById('empty-state').classList.toggle('hidden', stt > 0);
         if (!coLoc) return;
 
-        // 4. Tính lại 5 ô thống kê theo khoảng ngày
+        // 4. Tính lại 5 ô thống kê theo khoảng đã chọn
         let tong = 0, dangDT = 0, ve = 0, mat = 0, luot = 0;
         getPatients().forEach(p => {
             luot += getSessions().filter(x => x.patientId === p.id && trongKhoang(x.chuyenVien)).length;
             const s = getLatestSession(p.id);
             if (!s) return;
-            if (trongKhoang(s.chuyenVien)) {
-                tong++;
-                if (!s.xuatVien) dangDT++;
-            }
+            if (dangNam(s)) dangDT++;
+            if (trongKhoang(s.chuyenVien) || dangNam(s)) tong++;
             if (trongKhoang(s.xuatVien)) {
                 if (s.ketQua === 'deceased') mat++; else ve++;
             }
@@ -1686,16 +1684,12 @@ if (!yearFilter) {
         document.getElementById('stat-deceased').textContent = mat;
     };
 
-    // 4. Chọn ngày thì bỏ lọc Năm, chọn Năm thì bỏ lọc ngày (tránh chồng nhau)
+    // 5. Chọn ngày thì bỏ lọc Năm, chọn Năm thì bỏ lọc ngày
     [tu, den].forEach(o => o.addEventListener('input', () => { nam.value = ""; renderList(); }));
     document.addEventListener('change', e => {
         if (e.target === nam && nam.value) { tu.value = ""; den.value = ""; }
     }, true);
-    document.getElementById('filter-clear').addEventListener('click', () => {
-        tu.value = ""; den.value = ""; nam.value = "";
-        document.getElementById('filter-status').value = "";
-        renderList();
-    });
+    nutXoa.addEventListener('click', () => { tu.value = ""; den.value = ""; renderList(); });
 
     renderList();
 })();
